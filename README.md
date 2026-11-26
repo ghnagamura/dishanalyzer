@@ -223,6 +223,26 @@ O projeto implementa as seguintes medidas de segurança:
 - Estimativas de peso são **aproximadas** pela API
 - O FFmpeg é baixado automaticamente na primeira execução (requer internet)
 
+## 🎬 Demonstração Rápida
+
+Quer testar o Dish Analyzer rapidamente? Use os arquivos de demonstração:
+
+```bash
+# 1. Baixar imagens de pratos (IA)
+.\download_demo_images.ps1  # Windows
+./download_demo_images.sh   # Linux/Mac
+
+# 2. Gerar vídeo e Excel de demonstração
+dotnet run --project DemoGenerator
+
+# 3. Testar o Dish Analyzer
+dotnet run --project DishAnalyzer
+# Acesse: https://localhost:5001
+# Upload: demo_files/video_restaurante.mp4 + demo_files/transacoes_softcom.xlsx
+```
+
+Veja [QUICKSTART_DEMO.md](QUICKSTART_DEMO.md) para mais detalhes.
+
 ## Requisitos
 
 - .NET 10.0 SDK

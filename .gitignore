@@ -43,8 +43,11 @@ appsettings.*.json
 # Temporary files and uploads
 temp/
 wwwroot/temp/
-*.mp4
 uploads/
+
+# Demo generated files (keep scripts, ignore generated content)
+demo_files/
+demo_images/
 
 # IDE
 .idea/
