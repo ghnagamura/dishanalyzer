@@ -140,8 +140,8 @@ public class EdamamVisionService : IEdamamVisionService
     private void ParseRecipeElement(JsonElement recipe, DishAnalysisResult result)
     {
         // Label
-        if (recipe.TryGetProperty("label", out var label))
-            result.DishLabel = label.GetString() ?? "Unknown Dish";
+        if (recipe.TryGetProperty("label", out var labelElement))
+            result.DishLabel = labelElement.GetString() ?? "Unknown Dish";
 
         // Total weight
         if (recipe.TryGetProperty("totalWeight", out var weight))
@@ -154,15 +154,15 @@ public class EdamamVisionService : IEdamamVisionService
         // Diet labels
         if (recipe.TryGetProperty("dietLabels", out var dietLabels))
         {
-            foreach (var label in dietLabels.EnumerateArray())
-                result.DietLabels.Add(label.GetString() ?? "");
+            foreach (var dietLabel in dietLabels.EnumerateArray())
+                result.DietLabels.Add(dietLabel.GetString() ?? "");
         }
 
         // Health labels
         if (recipe.TryGetProperty("healthLabels", out var healthLabels))
         {
-            foreach (var label in healthLabels.EnumerateArray())
-                result.HealthLabels.Add(label.GetString() ?? "");
+            foreach (var healthLabel in healthLabels.EnumerateArray())
+                result.HealthLabels.Add(healthLabel.GetString() ?? "");
         }
 
         // Cuisine type

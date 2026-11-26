@@ -171,10 +171,12 @@ public class ReportGenerationServiceTests
             // Check that card numbers appear in the detail sheet
             var cardNumbers = new List<string>();
             int row = 2;
-            while (!string.IsNullOrEmpty(detailSheet.Cell(row, 1).Value?.ToString()))
+            var cellValue = detailSheet.Cell(row, 1).Value.ToString();
+            while (!string.IsNullOrEmpty(cellValue))
             {
-                cardNumbers.Add(detailSheet.Cell(row, 1).Value.ToString()!);
+                cardNumbers.Add(cellValue);
                 row++;
+                cellValue = detailSheet.Cell(row, 1).Value.ToString();
             }
 
             cardNumbers.Should().Contain("0042");

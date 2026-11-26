@@ -74,17 +74,16 @@ public class IndexModel : PageModel
         try
         {
             // Create session
+            var sessionId = Guid.NewGuid().ToString();
             var session = new AnalysisSession
             {
+                Id = sessionId,
                 VideoFileName = VideoFile.FileName,
                 ExcelFileName = ExcelFile.FileName,
                 WorkingDirectory = Path.Combine(
                     _configuration["Storage:TempDirectory"] ?? "temp",
-                    session: Guid.NewGuid().ToString())
+                    sessionId)
             };
-            session.WorkingDirectory = Path.Combine(
-                _configuration["Storage:TempDirectory"] ?? "temp",
-                session.Id);
             Directory.CreateDirectory(session.WorkingDirectory);
 
             // Save uploaded files

@@ -1,5 +1,6 @@
 using DishAnalyzer.Models;
 using Xabe.FFmpeg;
+using Xabe.FFmpeg.Downloader;
 
 namespace DishAnalyzer.Services;
 
@@ -41,22 +42,20 @@ public class VideoProcessingService : IVideoProcessingService
     {
         if (_initialized) return;
 
-        // Xabe.FFmpeg will auto-download FFmpeg binaries if not found
         // Set the directory where FFmpeg binaries will be stored
         var ffmpegDir = Path.Combine(Path.GetTempPath(), "DishAnalyzer", "ffmpeg");
         Directory.CreateDirectory(ffmpegDir);
-
         FFmpeg.SetExecutablesPath(ffmpegDir);
 
-        // Try to get FFmpeg version to verify it's available
+        // Download FFmpeg binaries using Xabe.FFmpeg.Downloader
         try
         {
-            await FFmpeg.GetFFmpegVersion();
+            await FFmpegDownloader.GetLatestVersion(FFmpegVersion.Official, ffmpegDir);
         }
         catch
         {
-            // If not available, trigger download
-            await FFmpeg.GetLatestVersion();
+            // Ignore errors during initial download attempt.
+            // The actual extraction will fail with a clear error if FFmpeg is not available.
         }
 
         _initialized = true;
@@ -68,11 +67,9 @@ public class VideoProcessingService : IVideoProcessingService
 
         try
         {
-            var mediaInfo = await FFmpeg.GetMediaInfo(videoPath);
-            var videoStream = mediaInfo.VideoStreams.First();
-
-            // Use snapshot to extract frame at specific time
-            var conversion = await FFmpeg.Snapshot(videoPath, timestamp, outputPath);
+            // Use FFmpeg.Conversions.FromSnippet.Snapshot to extract a single frame
+            // Signature: Snapshot(string inputPath, string outputPath, TimeSpan timestamp)
+            IConversion conversion = await FFmpeg.Conversions.FromSnippet.Snapshot(videoPath, outputPath, timestamp);
             await conversion.Start();
 
             return File.Exists(outputPath);
