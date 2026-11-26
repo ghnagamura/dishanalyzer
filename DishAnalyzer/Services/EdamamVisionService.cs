@@ -49,16 +49,21 @@ public class EdamamVisionService : IEdamamVisionService
 
         // DIAGNOSTIC: Log if credentials are loaded (without exposing full values)
         var appIdPreview = _appId.Length > 4 ? $"{_appId[..4]}..." : _appId;
+        var appKeyPreview = _appKey.Length > 4 ? $"{_appKey[..4]}..." : _appKey;
         var isDefault = _appId == "YOUR_APP_ID";
         
-        _logger.LogInformation("Edamam API configured - AppId: {AppId}, Using default: {IsDefault}", 
-            appIdPreview, isDefault);
+        _logger.LogInformation("Edamam API configured - AppId: {AppId}, AppKey: {AppKey}, Using default: {IsDefault}", 
+            appIdPreview, appKeyPreview, isDefault);
         
         if (isDefault)
         {
-            _logger.LogWarning("⚠️  Edamam credentials not configured! Please set User Secrets:");
-            _logger.LogWarning("   dotnet user-secrets set \"Edamam:AppId\" \"your_app_id\"");
-            _logger.LogWarning("   dotnet user-secrets set \"Edamam:AppKey\" \"your_app_key\"");
+            _logger.LogError("❌ Edamam credentials not configured!");
+            _logger.LogError("   Execute: dotnet user-secrets set \"Edamam:AppId\" \"your_app_id\"");
+            _logger.LogError("   Execute: dotnet user-secrets set \"Edamam:AppKey\" \"your_app_key\"");
+        }
+        else
+        {
+            _logger.LogInformation("✅ Edamam credentials loaded successfully");
         }
 
         // SECURITY: Set timeout to prevent hanging requests

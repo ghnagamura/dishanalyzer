@@ -1,5 +1,8 @@
 using DishAnalyzer.Services;
 
+// FORCE Development environment to enable User Secrets
+Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add Razor Pages
@@ -29,10 +32,19 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 
 var app = builder.Build();
 
-// DIAGNOSTIC: Log environment info
+// DIAGNOSTIC: Log environment and configuration info
 var logger = app.Services.GetRequiredService<ILogger<Program>>();
+logger.LogInformation("========================================");
 logger.LogInformation("Environment: {Environment}", app.Environment.EnvironmentName);
 logger.LogInformation("User Secrets enabled: {Enabled}", app.Environment.IsDevelopment());
+logger.LogInformation("Configuration sources: {Count}", app.Configuration.Providers.Count());
+
+// Check if Edamam config exists
+var edamamAppId = app.Configuration["Edamam:AppId"];
+var edamamAppKey = app.Configuration["Edamam:AppKey"];
+logger.LogInformation("Edamam:AppId configured: {Configured}", !string.IsNullOrEmpty(edamamAppId) && edamamAppId != "YOUR_APP_ID");
+logger.LogInformation("Edamam:AppKey configured: {Configured}", !string.IsNullOrEmpty(edamamAppKey) && edamamAppKey != "YOUR_APP_KEY");
+logger.LogInformation("========================================");
 
 if (!app.Environment.IsDevelopment())
 {
