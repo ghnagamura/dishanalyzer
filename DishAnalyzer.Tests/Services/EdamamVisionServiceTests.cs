@@ -198,6 +198,54 @@ public class EdamamVisionServiceTests
         }
     }
 
+    [Fact]
+    public async Task AnalyzeImageAsync_WithIngredientLines_ParsesCorrectly()
+    {
+        // Arrange
+        var apiResponse = CreateMockApiResponseWithIngredientLines();
+        SetupHttpHandler(apiResponse, HttpStatusCode.OK);
+
+        var sut = new EdamamVisionService(_httpClient, _configuration, _loggerMock.Object);
+
+        var tempFile = Path.GetTempFileName() + ".jpg";
+        await File.WriteAllBytesAsync(tempFile, new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 });
+
+        try
+        {
+            // Act
+            var result = await sut.AnalyzeImageAsync(tempFile);
+
+            // Assert
+            result.Ingredients.Should().HaveCount(3);
+            
+            // First ingredient: "180 g (1 cup) Black Beans"
+            result.Ingredients[0].Food.Should().Be("Black Beans");
+            result.Ingredients[0].Weight.Should().Be(180);
+            result.Ingredients[0].Quantity.Should().Be(1);
+            result.Ingredients[0].Measure.Should().Be("cup");
+            result.Ingredients[0].FoodCategory.Should().Be("Legumes");
+            
+            // Second ingredient: "150 g (0.75 cup) White Rice"
+            result.Ingredients[1].Food.Should().Be("White Rice");
+            result.Ingredients[1].Weight.Should().Be(150);
+            result.Ingredients[1].Quantity.Should().Be(0.75);
+            result.Ingredients[1].Measure.Should().Be("cup");
+            result.Ingredients[1].FoodCategory.Should().Be("Grains");
+            
+            // Third ingredient: "120 g (3 slices) Pork Belly"
+            result.Ingredients[2].Food.Should().Be("Pork Belly");
+            result.Ingredients[2].Weight.Should().Be(120);
+            result.Ingredients[2].Quantity.Should().Be(3);
+            result.Ingredients[2].Measure.Should().Be("slices");
+            result.Ingredients[2].FoodCategory.Should().Be("Meats");
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+                File.Delete(tempFile);
+        }
+    }
+
     #region Helper Methods
 
     private void SetupHttpHandler(string responseContent, HttpStatusCode statusCode)
@@ -336,6 +384,35 @@ public class EdamamVisionServiceTests
                     }
                 }
             }
+        };
+
+        return JsonSerializer.Serialize(response);
+    }
+
+    private string CreateMockApiResponseWithIngredientLines()
+    {
+        var response = new
+        {
+            combined = new
+            {
+                recipe = new
+                {
+                    label = "Brazilian Feijoada",
+                    totalWeight = 450.0,
+                    calories = 680.0,
+                    dietLabels = new[] { "HIGH_PROTEIN" },
+                    healthLabels = new[] { "GLUTEN_FREE" },
+                    cuisineType = new[] { "Brazilian" },
+                    mealType = new[] { "Lunch" },
+                    ingredientLines = new[]
+                    {
+                        "180 g (1 cup) Black Beans",
+                        "150 g (0.75 cup) White Rice",
+                        "120 g (3 slices) Pork Belly"
+                    }
+                }
+            },
+            dishes = new object[] { }
         };
 
         return JsonSerializer.Serialize(response);

@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DishAnalyzer.Models;
 
 namespace DishAnalyzer.Services;
@@ -251,7 +252,8 @@ public class EdamamVisionService : IEdamamVisionService
                 result.MealTypes.Add(mt.GetString() ?? "");
         }
 
-        // Ingredients
+        // Ingredients - try both formats
+        // Format 1: "ingredients" array (structured objects)
         if (recipe.TryGetProperty("ingredients", out var ingredients))
         {
             foreach (var ing in ingredients.EnumerateArray())
@@ -299,5 +301,86 @@ public class EdamamVisionService : IEdamamVisionService
                 result.Ingredients.Add(ingredient);
             }
         }
+        // Format 2: "ingredientLines" array (formatted strings like "180 g (1 cup) Black Beans")
+        else if (recipe.TryGetProperty("ingredientLines", out var ingredientLines))
+        {
+            foreach (var line in ingredientLines.EnumerateArray())
+            {
+                var lineText = line.GetString() ?? "";
+                var ingredient = ParseIngredientLine(lineText);
+                result.Ingredients.Add(ingredient);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Parses an ingredient line in format like "180 g (1 cup) Black Beans"
+    /// Extracts weight, quantity, measure, and food name
+    /// </summary>
+    private IngredientInfo ParseIngredientLine(string line)
+    {
+        var ingredient = new IngredientInfo();
+        
+        // Pattern: "180 g (1 cup) Black Beans"
+        // Group 1: weight number (180)
+        // Group 2: weight unit (g)
+        // Group 3: quantity number (1)
+        // Group 4: measure unit (cup)
+        // Group 5: food name (Black Beans)
+        var pattern = @"^(\d+(?:\.\d+)?)\s+(\w+)\s+\((\d+(?:\.\d+)?)\s+([^)]+)\)\s+(.+)$";
+        var match = System.Text.RegularExpressions.Regex.Match(line, pattern);
+        
+        if (match.Success)
+        {
+            // Parse weight
+            if (double.TryParse(match.Groups[1].Value, out var weight))
+                ingredient.Weight = weight;
+            
+            // Parse quantity
+            if (double.TryParse(match.Groups[3].Value, out var quantity))
+                ingredient.Quantity = quantity;
+            
+            // Set measure
+            ingredient.Measure = match.Groups[4].Value.Trim();
+            
+            // Set food name
+            ingredient.Food = match.Groups[5].Value.Trim();
+            
+            // Set food category based on common patterns
+            ingredient.FoodCategory = GuessFoodCategory(ingredient.Food);
+        }
+        else
+        {
+            // If pattern doesn't match, use the whole line as food name
+            ingredient.Food = line;
+            ingredient.FoodCategory = "Unknown";
+        }
+        
+        return ingredient;
+    }
+
+    /// <summary>
+    /// Guesses the food category based on common ingredient names
+    /// </summary>
+    private string GuessFoodCategory(string foodName)
+    {
+        var lower = foodName.ToLower();
+        
+        if (lower.Contains("bean") || lower.Contains("lentil") || lower.Contains("pea"))
+            return "Legumes";
+        if (lower.Contains("rice") || lower.Contains("pasta") || lower.Contains("bread"))
+            return "Grains";
+        if (lower.Contains("pork") || lower.Contains("beef") || lower.Contains("chicken") || lower.Contains("meat"))
+            return "Meats";
+        if (lower.Contains("oil") || lower.Contains("butter") || lower.Contains("fat"))
+            return "Oils and Fats";
+        if (lower.Contains("salt") || lower.Contains("pepper") || lower.Contains("spice"))
+            return "Seasonings";
+        if (lower.Contains("vegetable") || lower.Contains("kale") || lower.Contains("lettuce"))
+            return "Vegetables";
+        if (lower.Contains("fruit") || lower.Contains("orange") || lower.Contains("apple"))
+            return "Fruits";
+        
+        return "Other";
     }
 }
