@@ -29,6 +29,11 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 
 var app = builder.Build();
 
+// DIAGNOSTIC: Log environment info
+var logger = app.Services.GetRequiredService<ILogger<Program>>();
+logger.LogInformation("Environment: {Environment}", app.Environment.EnvironmentName);
+logger.LogInformation("User Secrets enabled: {Enabled}", app.Environment.IsDevelopment());
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");

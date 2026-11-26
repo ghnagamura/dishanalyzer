@@ -47,6 +47,20 @@ public class EdamamVisionService : IEdamamVisionService
         _appId = configuration["Edamam:AppId"] ?? "YOUR_APP_ID";
         _appKey = configuration["Edamam:AppKey"] ?? "YOUR_APP_KEY";
 
+        // DIAGNOSTIC: Log if credentials are loaded (without exposing full values)
+        var appIdPreview = _appId.Length > 4 ? $"{_appId[..4]}..." : _appId;
+        var isDefault = _appId == "YOUR_APP_ID";
+        
+        _logger.LogInformation("Edamam API configured - AppId: {AppId}, Using default: {IsDefault}", 
+            appIdPreview, isDefault);
+        
+        if (isDefault)
+        {
+            _logger.LogWarning("⚠️  Edamam credentials not configured! Please set User Secrets:");
+            _logger.LogWarning("   dotnet user-secrets set \"Edamam:AppId\" \"your_app_id\"");
+            _logger.LogWarning("   dotnet user-secrets set \"Edamam:AppKey\" \"your_app_key\"");
+        }
+
         // SECURITY: Set timeout to prevent hanging requests
         _httpClient.Timeout = TimeSpan.FromSeconds(60);
     }
