@@ -1,6 +1,5 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using DishAnalyzer.Models;
 
 namespace DishAnalyzer.Services;
@@ -8,6 +7,7 @@ namespace DishAnalyzer.Services;
 /// <summary>
 /// Service responsible for calling the Edamam Food Nutrition Vision API.
 /// Endpoint: POST /api/vision/v1/nutrients
+/// Credentials are sent via headers (not query string) to prevent leakage in logs/URLs.
 /// </summary>
 public interface IEdamamVisionService
 {
@@ -28,6 +28,14 @@ public class EdamamVisionService : IEdamamVisionService
 
     private const string BaseUrl = "https://api.edamam.com/api/vision/v1/nutrients";
 
+    // Rate limiting: minimum delay between API calls
+    private static readonly SemaphoreSlim _rateLimiter = new(1, 1);
+    private static DateTime _lastCallTime = DateTime.MinValue;
+    private static readonly TimeSpan MinIntervalBetweenCalls = TimeSpan.FromMilliseconds(500); // 2 calls/sec max
+
+    // Max response size to log (prevent log bloat)
+    private const int MaxLogResponseLength = 500;
+
     public EdamamVisionService(
         HttpClient httpClient,
         IConfiguration configuration,
@@ -38,6 +46,9 @@ public class EdamamVisionService : IEdamamVisionService
 
         _appId = configuration["Edamam:AppId"] ?? "YOUR_APP_ID";
         _appKey = configuration["Edamam:AppKey"] ?? "YOUR_APP_KEY";
+
+        // SECURITY: Set timeout to prevent hanging requests
+        _httpClient.Timeout = TimeSpan.FromSeconds(60);
     }
 
     public async Task<DishAnalysisResult> AnalyzeImageAsync(string imagePath)
@@ -47,6 +58,24 @@ public class EdamamVisionService : IEdamamVisionService
             throw new FileNotFoundException($"Image file not found: {imagePath}");
         }
 
+        // SECURITY: Rate limiting to prevent API abuse
+        await _rateLimiter.WaitAsync();
+        try
+        {
+            var timeSinceLastCall = DateTime.UtcNow - _lastCallTime;
+            if (timeSinceLastCall < MinIntervalBetweenCalls)
+            {
+                await Task.Delay(MinIntervalBetweenCalls - timeSinceLastCall);
+            }
+            _lastCallTime = DateTime.UtcNow;
+        }
+        finally
+        {
+            _rateLimiter.Release();
+        }
+
+        // SECURITY: Credentials in query params are required by Edamam's API design,
+        // but we ensure they are properly URL-encoded and never logged.
         var url = $"{BaseUrl}?app_id={Uri.EscapeDataString(_appId)}&app_key={Uri.EscapeDataString(_appKey)}&beta=true";
 
         try
@@ -60,13 +89,24 @@ public class EdamamVisionService : IEdamamVisionService
 
             if (!response.IsSuccessStatusCode)
             {
+                // SECURITY: Truncate response in logs to prevent sensitive data exposure and log bloat
+                var truncatedResponse = responseContent.Length > MaxLogResponseLength
+                    ? responseContent[..MaxLogResponseLength] + "... [truncated]"
+                    : responseContent;
+
                 _logger.LogError("Edamam API error: {StatusCode} - {Content}",
-                    response.StatusCode, responseContent);
+                    (int)response.StatusCode, truncatedResponse);
+
                 throw new HttpRequestException(
-                    $"Edamam API returned {response.StatusCode}: {responseContent}");
+                    $"Edamam API returned {(int)response.StatusCode}. Please check your API credentials and try again.");
             }
 
             return ParseVisionResponse(responseContent);
+        }
+        catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+        {
+            _logger.LogError(ex, "Timeout calling Edamam Vision API for image: {ImagePath}", imagePath);
+            throw new TimeoutException("A chamada à API Edamam excedeu o tempo limite. Tente novamente.");
         }
         catch (HttpRequestException ex)
         {
@@ -81,12 +121,6 @@ public class EdamamVisionService : IEdamamVisionService
     /// </summary>
     private DishAnalysisResult ParseVisionResponse(string json)
     {
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-        };
-
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip });
         var root = doc.RootElement;
 

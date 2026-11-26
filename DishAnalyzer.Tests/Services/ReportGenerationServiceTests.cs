@@ -77,6 +77,45 @@ public class ReportGenerationServiceTests
         html.Should().Contain("White rice");
     }
 
+    // SECURITY TEST: XSS Prevention
+    [Fact]
+    public void GenerateHtmlReport_EncodesHtmlInData_XssPrevention()
+    {
+        // Arrange - data with XSS payload
+        var session = CreateTestSession();
+        session.VideoFileName = "<script>alert('xss')</script>.mp4";
+        session.Frames[0].AnalysisResult!.DishLabel = "<img src=x onerror=alert(1)>";
+        session.Frames[0].AnalysisResult.Ingredients[0].Food = "<div onclick=alert(1)>Rice</div>";
+
+        // Act
+        var html = _sut.GenerateHtmlReport(session);
+
+        // Assert - dangerous characters must be encoded
+        html.Should().NotContain("<script>");
+        html.Should().NotContain("onerror=");
+        html.Should().NotContain("onclick=");
+        html.Should().Contain("&lt;script&gt;");
+        html.Should().Contain("&lt;img");
+        html.Should().Contain("&lt;div");
+    }
+
+    [Fact]
+    public void GenerateHtmlReport_EncodesSpecialCharacters()
+    {
+        // Arrange
+        var session = CreateTestSession();
+        session.Frames[0].CardNumber = "0042&special";
+        session.Frames[0].AnalysisResult!.DishLabel = "Chicken \"deluxe\" <special>";
+
+        // Act
+        var html = _sut.GenerateHtmlReport(session);
+
+        // Assert
+        html.Should().Contain("0042&amp;special");
+        html.Should().Contain("&quot;deluxe&quot;");
+        html.Should().Contain("&lt;special&gt;");
+    }
+
     [Fact]
     public void GenerateExcelReport_WithValidSession_CreatesFile()
     {
@@ -181,6 +220,62 @@ public class ReportGenerationServiceTests
 
             cardNumbers.Should().Contain("0042");
             cardNumbers.Should().Contain("0043");
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+        }
+    }
+
+    // SECURITY TEST: CSV Injection Prevention
+    [Fact]
+    public void GenerateExcelReport_PreventsCsvInjection()
+    {
+        // Arrange - data with formula injection attempts
+        var session = CreateTestSession();
+        session.Frames[0].AnalysisResult!.Ingredients[0].Food = "=CMD|'/C calc'!A0";
+        session.Frames[0].AnalysisResult.Ingredients.Add(new IngredientInfo
+        {
+            Food = "+SUM(A1:A10)",
+            Weight = 50,
+            Quantity = 1,
+            Measure = "cup",
+            FoodCategory = "test"
+        });
+        session.Frames[0].AnalysisResult.Ingredients.Add(new IngredientInfo
+        {
+            Food = "@SUM(A1:A10)",
+            Weight = 30,
+            Quantity = 1,
+            Measure = "cup",
+            FoodCategory = "test"
+        });
+
+        var outputPath = Path.Combine(Path.GetTempPath(), $"test_csv_injection_{Guid.NewGuid()}.xlsx");
+
+        try
+        {
+            // Act
+            _sut.GenerateExcelReport(session, outputPath);
+
+            // Assert - dangerous values should be prefixed with single quote
+            using var workbook = new ClosedXML.Excel.XLWorkbook(outputPath);
+            var detailSheet = workbook.Worksheets.Worksheet("Detalhamento por Prato");
+
+            var foodValues = new List<string>();
+            int row = 2;
+            var cellValue = detailSheet.Cell(row, 4).Value.ToString();
+            while (!string.IsNullOrEmpty(cellValue))
+            {
+                foodValues.Add(cellValue);
+                row++;
+                cellValue = detailSheet.Cell(row, 4).Value.ToString();
+            }
+
+            foodValues.Should().Contain(v => v.StartsWith("'=CMD"));
+            foodValues.Should().Contain(v => v.StartsWith("'+SUM"));
+            foodValues.Should().Contain(v => v.StartsWith("'@SUM"));
         }
         finally
         {

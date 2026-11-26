@@ -1,4 +1,4 @@
-@page
+@page "{id?}"
 @model DishAnalyzer.Pages.ReportModel
 @{
     ViewData["Title"] = "Relatório de Análise";
@@ -16,7 +16,7 @@
                 </a>
                 @if (Model.Session != null)
                 {
-                    <form method="post" asp-page-handler="DownloadExcel" class="d-inline">
+                    <form method="post" asp-page-handler="DownloadExcel" asp-route-id="@Model.Session.Id" class="d-inline">
                         <button type="submit" class="btn btn-success">
                             📥 Exportar Excel
                         </button>

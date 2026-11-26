@@ -99,9 +99,39 @@ public class EdamamVisionServiceTests
             // Act
             var act = () => sut.AnalyzeImageAsync(tempFile);
 
-            // Assert
+            // Assert - error message should not expose raw API response
             await act.Should().ThrowAsync<HttpRequestException>()
                 .WithMessage("*401*");
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+                File.Delete(tempFile);
+        }
+    }
+
+    // SECURITY TEST: Error messages should not expose raw API response content
+    [Fact]
+    public async Task AnalyzeImageAsync_WithApiError_DoesNotExposeRawResponse()
+    {
+        // Arrange
+        var sensitiveContent = "Internal server error with secret_key=abc123 and user_data=private";
+        SetupHttpHandler(sensitiveContent, HttpStatusCode.InternalServerError);
+        var sut = new EdamamVisionService(_httpClient, _configuration, _loggerMock.Object);
+
+        var tempFile = Path.GetTempFileName() + ".jpg";
+        await File.WriteAllBytesAsync(tempFile, new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 });
+
+        try
+        {
+            // Act
+            var act = () => sut.AnalyzeImageAsync(tempFile);
+
+            // Assert - exception message should not contain raw response
+            var exception = await act.Should().ThrowAsync<HttpRequestException>();
+            exception.Which.Message.Should().NotContain("secret_key");
+            exception.Which.Message.Should().NotContain("user_data");
+            exception.Which.Message.Should().Contain("500");
         }
         finally
         {

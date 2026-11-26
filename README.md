@@ -167,15 +167,64 @@ dotnet test
 dotnet test /p:CollectCoverage=true /p:CoverletOutputFormat=cobertura
 ```
 
+## 🔒 Segurança
+
+O projeto implementa as seguintes medidas de segurança:
+
+### Proteção contra XSS (Cross-Site Scripting)
+- Todos os dados inseridos no relatório HTML são codificados com `WebUtility.HtmlEncode()`
+- Inclui dados vindos da API Edamam, nomes de arquivo e números de comanda
+
+### Proteção contra Path Traversal
+- Nomes de arquivo são sanitizados com `Path.GetFileName()` e remoção de caracteres inválidos
+- Verificação adicional com `Path.GetFullPath()` para garantir que arquivos ficam dentro do diretório de trabalho
+
+### Validação de Conteúdo (Magic Numbers)
+- Upload de vídeo: verifica bytes `ftyp` no offset 4 (formato MP4 real)
+- Upload de Excel: verifica bytes `PK\x03\x04` (XLSX/ZIP) ou `D0CF11E0` (XLS/OLE2)
+- Impede upload de arquivos maliciosos com extensão renomeada
+
+### Proteção contra CSV/Formula Injection no Excel
+- Valores que começam com `=`, `+`, `-`, `@`, tab ou CR são prefixados com `'`
+- Previne execução de fórmulas maliciosas ao abrir o arquivo no Excel
+
+### Gestão de Credenciais
+- Chaves da API são configuradas via `appsettings.json` (não commitar com valores reais)
+- Use User Secrets ou variáveis de ambiente em produção
+- Respostas de erro da API são truncadas nos logs (máx. 500 caracteres)
+- Mensagens de erro não expõem conteúdo bruto da API ao usuário
+
+### Sessão Server-Side
+- Dados da sessão são armazenados em `IMemoryCache` (servidor) em vez de cookies (cliente)
+- Expiração automática após 30 minutos
+- Previne exposição de dados sensíveis no navegador
+
+### Rate Limiting para API
+- Mínimo de 500ms entre chamadas à API Edamam (máx. 2 req/s)
+- Previne abuso e exceder limites da API
+
+### Limpeza Automática de Temporários
+- Arquivos temporários com mais de 1 hora são removidos automaticamente
+- Limpeza a cada 30 minutos em background
+- Previne esgotamento de disco
+
+### Timeout de Requisições
+- HttpClient configurado com timeout de 60 segundos
+- Previne requisições penduradas indefinidamente
+
+### Limites de Upload
+- Vídeo: máximo 500 MB
+- Excel: máximo 10 MB
+- Configurável via `appsettings.json`
+
 ## Limitações Conhecidas
 
 - A API Edamam Vision está em **Beta** — pode ter limitações de taxa
 - Estimativas de peso são **aproximadas** pela API
 - O FFmpeg é baixado automaticamente na primeira execução (requer internet)
-- Arquivos temporários não são limpos automaticamente
 
 ## Requisitos
 
-- .NET 8.0 SDK
+- .NET 10.0 SDK
 - Conexão com internet (para API Edamam e download do FFmpeg na 1ª execução)
 - Navegador moderno

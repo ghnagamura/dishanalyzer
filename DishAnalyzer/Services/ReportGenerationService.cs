@@ -1,3 +1,4 @@
+using System.Net;
 using ClosedXML.Excel;
 using DishAnalyzer.Models;
 
@@ -5,6 +6,8 @@ namespace DishAnalyzer.Services;
 
 /// <summary>
 /// Service responsible for generating reports in HTML and Excel formats.
+/// All user-supplied and API data is HTML-encoded to prevent XSS.
+/// Excel cells are sanitized to prevent CSV/formula injection.
 /// </summary>
 public interface IReportGenerationService
 {
@@ -23,6 +26,34 @@ public interface IReportGenerationService
 
 public class ReportGenerationService : IReportGenerationService
 {
+    /// <summary>
+    /// HTML-encodes a string to prevent XSS attacks.
+    /// </summary>
+    private static string Encode(string? value)
+    {
+        return WebUtility.HtmlEncode(value ?? string.Empty);
+    }
+
+    /// <summary>
+    /// Sanitizes a cell value to prevent CSV/formula injection in Excel.
+    /// Prefixes values starting with dangerous characters (=, +, -, @, tab, CR).
+    /// </summary>
+    private static string SanitizeForExcel(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return string.Empty;
+
+        // Characters that can trigger formula execution in Excel
+        if (value.StartsWith('=') || value.StartsWith('+') ||
+            value.StartsWith('-') || value.StartsWith('@') ||
+            value.StartsWith('\t') || value.StartsWith('\r'))
+        {
+            return "'" + value;
+        }
+
+        return value;
+    }
+
     public string GenerateHtmlReport(AnalysisSession session)
     {
         // Calculate overall summary
@@ -67,9 +98,9 @@ public class ReportGenerationService : IReportGenerationService
         <h1>🍽️ Relatório de Análise de Pratos</h1>
 
         <div class=""session-info"">
-            <p><strong>Vídeo:</strong> {session.VideoFileName}</p>
-            <p><strong>Arquivo Softcom:</strong> {session.ExcelFileName}</p>
-            <p><strong>Data da Análise:</strong> {session.CreatedAt:dd/MM/yyyy HH:mm}</p>
+            <p><strong>Vídeo:</strong> {Encode(session.VideoFileName)}</p>
+            <p><strong>Arquivo Softcom:</strong> {Encode(session.ExcelFileName)}</p>
+            <p><strong>Data da Análise:</strong> {Encode(session.CreatedAt.ToString("dd/MM/yyyy HH:mm"))}</p>
             <p><strong>Total de Transações:</strong> {session.Transactions.Count}</p>
         </div>";
 
@@ -112,7 +143,7 @@ public class ReportGenerationService : IReportGenerationService
                 {
                     html += $@"
                 <tr>
-                    <td>{ingredient.Key}</td>
+                    <td>{Encode(ingredient.Key)}</td>
                     <td class=""weight"">{ingredient.Value:F1}</td>
                 </tr>";
                 }
@@ -132,13 +163,13 @@ public class ReportGenerationService : IReportGenerationService
             var result = frame.AnalysisResult!;
             html += $@"
         <div class=""dish-section"">
-            <h3>Comanda #{frame.CardNumber} — {frame.Timestamp:hh\:mm\:ss}</h3>
-            <p><strong>Prato detectado:</strong> {result.DishLabel}</p>
+            <h3>Comanda #{Encode(frame.CardNumber)} — {Encode(frame.Timestamp.ToString(@"hh\:mm\:ss"))}</h3>
+            <p><strong>Prato detectado:</strong> {Encode(result.DishLabel)}</p>
             <p><strong>Peso total:</strong> {result.TotalWeight:F0}g | <strong>Calorias:</strong> {result.Calories:F0} kcal</p>";
 
             if (result.CuisineTypes.Count > 0)
             {
-                html += $@"<p><strong>Tipo de cozinha:</strong> {string.Join(", ", result.CuisineTypes)}</p>";
+                html += $@"<p><strong>Tipo de cozinha:</strong> {Encode(string.Join(", ", result.CuisineTypes))}</p>";
             }
 
             if (result.DietLabels.Count > 0 || result.HealthLabels.Count > 0)
@@ -146,7 +177,7 @@ public class ReportGenerationService : IReportGenerationService
                 html += @"<div class=""labels"">";
                 foreach (var label in result.DietLabels.Concat(result.HealthLabels))
                 {
-                    html += $@"<span class=""label-tag"">{label}</span>";
+                    html += $@"<span class=""label-tag"">{Encode(label)}</span>";
                 }
                 html += @"</div>";
             }
@@ -156,7 +187,7 @@ public class ReportGenerationService : IReportGenerationService
                 html += @"<div class=""labels"" style=""margin-top: 8px;"">";
                 foreach (var problem in result.Problems)
                 {
-                    html += $@"<span class=""problem"">⚠️ {problem}</span>";
+                    html += $@"<span class=""problem"">⚠️ {Encode(problem)}</span>";
                 }
                 html += @"</div>";
             }
@@ -179,11 +210,11 @@ public class ReportGenerationService : IReportGenerationService
             {
                 html += $@"
                     <tr>
-                        <td>{ing.Food}</td>
-                        <td>{ing.FoodCategory}</td>
+                        <td>{Encode(ing.Food)}</td>
+                        <td>{Encode(ing.FoodCategory)}</td>
                         <td class=""weight"">{ing.Weight:F1}</td>
                         <td class=""weight"">{ing.Quantity:F2}</td>
-                        <td>{ing.Measure}</td>
+                        <td>{Encode(ing.Measure)}</td>
                     </tr>";
             }
 
@@ -195,7 +226,7 @@ public class ReportGenerationService : IReportGenerationService
 
         html += $@"
         <div class=""footer"">
-            <p>Relatório gerado por DishAnalyzer em {DateTime.Now:dd/MM/yyyy HH:mm}</p>
+            <p>Relatório gerado por DishAnalyzer em {Encode(DateTime.Now.ToString("dd/MM/yyyy HH:mm"))}</p>
             <p>Análise nutricional fornecida por Edamam Food Database API</p>
         </div>
     </div>
@@ -218,9 +249,9 @@ public class ReportGenerationService : IReportGenerationService
         summarySheet.Cell(1, 1).Style.Font.FontSize = 14;
 
         summarySheet.Cell(3, 1).Value = "Vídeo:";
-        summarySheet.Cell(3, 2).Value = session.VideoFileName;
+        summarySheet.Cell(3, 2).Value = SanitizeForExcel(session.VideoFileName);
         summarySheet.Cell(4, 1).Value = "Arquivo Softcom:";
-        summarySheet.Cell(4, 2).Value = session.ExcelFileName;
+        summarySheet.Cell(4, 2).Value = SanitizeForExcel(session.ExcelFileName);
         summarySheet.Cell(5, 1).Value = "Data da Análise:";
         summarySheet.Cell(5, 2).Value = session.CreatedAt.ToString("dd/MM/yyyy HH:mm");
 
@@ -251,7 +282,7 @@ public class ReportGenerationService : IReportGenerationService
             foreach (var ingredient in session.OverallSummary.AggregatedIngredients
                 .OrderByDescending(x => x.Value))
             {
-                summarySheet.Cell(row, 1).Value = ingredient.Key;
+                summarySheet.Cell(row, 1).Value = SanitizeForExcel(ingredient.Key);
                 summarySheet.Cell(row, 2).Value = Math.Round(ingredient.Value, 1);
                 row++;
             }
@@ -286,14 +317,14 @@ public class ReportGenerationService : IReportGenerationService
 
             foreach (var ing in result.Ingredients.OrderByDescending(i => i.Weight))
             {
-                detailSheet.Cell(detailRow, 1).Value = frame.CardNumber;
+                detailSheet.Cell(detailRow, 1).Value = SanitizeForExcel(frame.CardNumber);
                 detailSheet.Cell(detailRow, 2).Value = frame.Timestamp.ToString(@"hh\:mm\:ss");
-                detailSheet.Cell(detailRow, 3).Value = result.DishLabel;
-                detailSheet.Cell(detailRow, 4).Value = ing.Food;
-                detailSheet.Cell(detailRow, 5).Value = ing.FoodCategory;
+                detailSheet.Cell(detailRow, 3).Value = SanitizeForExcel(result.DishLabel);
+                detailSheet.Cell(detailRow, 4).Value = SanitizeForExcel(ing.Food);
+                detailSheet.Cell(detailRow, 5).Value = SanitizeForExcel(ing.FoodCategory);
                 detailSheet.Cell(detailRow, 6).Value = Math.Round(ing.Weight, 1);
                 detailSheet.Cell(detailRow, 7).Value = Math.Round(ing.Quantity, 2);
-                detailSheet.Cell(detailRow, 8).Value = ing.Measure;
+                detailSheet.Cell(detailRow, 8).Value = SanitizeForExcel(ing.Measure);
 
                 // Get calories for this ingredient if available
                 if (ing.Nutrients.TryGetValue("ENERC_KCAL", out var kcal))
@@ -323,7 +354,7 @@ public class ReportGenerationService : IReportGenerationService
         int transRow = 2;
         foreach (var frame in session.Frames)
         {
-            transSheet.Cell(transRow, 1).Value = frame.CardNumber;
+            transSheet.Cell(transRow, 1).Value = SanitizeForExcel(frame.CardNumber);
             transSheet.Cell(transRow, 2).Value = frame.Timestamp.ToString(@"hh\:mm\:ss");
             transSheet.Cell(transRow, 3).Value = frame.IsAnalyzed ? "Analisado" :
                 (frame.ErrorMessage != null ? $"Erro: {frame.ErrorMessage}" : "Pendente");

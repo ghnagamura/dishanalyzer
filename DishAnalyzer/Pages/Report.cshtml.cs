@@ -2,6 +2,7 @@ using DishAnalyzer.Models;
 using DishAnalyzer.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace DishAnalyzer.Pages;
 
@@ -9,51 +10,59 @@ public class ReportModel : PageModel
 {
     private readonly IReportGenerationService _reportService;
     private readonly ILogger<ReportModel> _logger;
+    private readonly IMemoryCache _cache;
 
     public AnalysisSession? Session { get; set; }
 
     public ReportModel(
         IReportGenerationService reportService,
-        ILogger<ReportModel> logger)
+        ILogger<ReportModel> logger,
+        IMemoryCache cache)
     {
         _reportService = reportService;
         _logger = logger;
+        _cache = cache;
     }
 
-    public IActionResult OnGet()
+    public IActionResult OnGet(string id)
     {
-        var sessionJson = TempData["SessionData"]?.ToString();
-        if (string.IsNullOrEmpty(sessionJson))
+        if (string.IsNullOrEmpty(id))
         {
-            return Page();
+            return RedirectToPage("Index");
         }
 
-        Session = System.Text.Json.JsonSerializer.Deserialize<AnalysisSession>(sessionJson);
+        // SECURITY: Retrieve session from server-side cache (not client cookies)
+        if (!_cache.TryGetValue($"session_{id}", out AnalysisSession? session) || session == null)
+        {
+            _logger.LogWarning("Session {SessionId} not found or expired", id);
+            return RedirectToPage("Index");
+        }
+
+        Session = session;
         return Page();
     }
 
-    public IActionResult OnPostDownloadExcel()
+    public IActionResult OnPostDownloadExcel(string id)
     {
-        var sessionJson = TempData["SessionData"]?.ToString();
-        if (string.IsNullOrEmpty(sessionJson))
+        if (string.IsNullOrEmpty(id))
         {
             return RedirectToPage("Index");
         }
 
-        Session = System.Text.Json.JsonSerializer.Deserialize<AnalysisSession>(sessionJson);
-        if (Session == null)
+        // SECURITY: Retrieve session from server-side cache
+        if (!_cache.TryGetValue($"session_{id}", out AnalysisSession? session) || session == null)
         {
+            _logger.LogWarning("Session {SessionId} not found or expired for Excel download", id);
             return RedirectToPage("Index");
         }
+
+        Session = session;
 
         // Generate Excel file
         var excelFileName = $"relatorio_{Session.Id}.xlsx";
         var excelPath = Path.Combine(Session.WorkingDirectory, excelFileName);
 
         _reportService.GenerateExcelReport(Session, excelPath);
-
-        // Re-store session data so it's available after post
-        TempData["SessionData"] = System.Text.Json.JsonSerializer.Serialize(Session);
 
         var fileBytes = System.IO.File.ReadAllBytes(excelPath);
         return File(fileBytes,
