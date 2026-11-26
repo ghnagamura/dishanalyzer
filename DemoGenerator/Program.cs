@@ -155,8 +155,8 @@ class Program
             // Usamos -framerate 1 para criar um frame por segundo, depois duplicamos
             var conversion = await FFmpeg.Conversions.FromSnippet.Convert(imagePaths[i], tempVideo);
             
-            // Configurar duração de 10 segundos
-            conversion.SetOutput(TimeSpan.FromSeconds(10));
+            // Configurar duração de 10 segundos usando parâmetro customizado
+            conversion.AddParameter("-t 10");
             
             await conversion.Start();
             tempVideos.Add(tempVideo);
