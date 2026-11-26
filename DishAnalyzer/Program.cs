@@ -37,7 +37,6 @@ var logger = app.Services.GetRequiredService<ILogger<Program>>();
 logger.LogInformation("========================================");
 logger.LogInformation("Environment: {Environment}", app.Environment.EnvironmentName);
 logger.LogInformation("User Secrets enabled: {Enabled}", app.Environment.IsDevelopment());
-logger.LogInformation("Configuration sources: {Count}", app.Configuration.Providers.Count());
 
 // Check if Edamam config exists
 var edamamAppId = app.Configuration["Edamam:AppId"];
