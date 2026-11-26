@@ -1,0 +1,59 @@
+/* Dish Analyzer - Custom Styles */
+
+body {
+    background-color: #f5f7fa;
+}
+
+.footer {
+    background-color: #f8f9fa;
+}
+
+.card {
+    border: none;
+    border-radius: 10px;
+}
+
+.card-header {
+    border-radius: 10px 10px 0 0 !important;
+}
+
+.btn-lg {
+    padding: 12px 30px;
+}
+
+/* Progress indicator */
+.progress-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+}
+
+.progress-step.active {
+    background-color: #e8f4fd;
+    color: #2980b9;
+}
+
+.progress-step.completed {
+    background-color: #d4edda;
+    color: #155724;
+}
+
+.progress-step.error {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+
+/* Table improvements */
+.table th {
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.font-monospace {
+    font-variant-numeric: tabular-nums;
+}

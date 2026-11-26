@@ -1,0 +1,74 @@
+@page
+@model DishAnalyzer.Pages.IndexModel
+@{
+    ViewData["Title"] = "Dish Analyzer - Análise de Pratos";
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="text-center mb-4">
+                <h1 class="display-5">🍽️ Dish Analyzer</h1>
+                <p class="lead text-muted">Análise nutricional de pratos a partir de vídeo</p>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <strong>Erro:</strong> @Model.ErrorMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h4 class="card-title mb-3">Nova Análise</h4>
+                    <p class="text-muted small">
+                        Faça upload do vídeo MP4 e do arquivo Excel da Softcom com os registros de transação.
+                    </p>
+
+                    <form method="post" enctype="multipart/form-data">
+                        <div class="mb-4">
+                            <label for="videoFile" class="form-label fw-bold">
+                                📹 Vídeo MP4
+                            </label>
+                            <input type="file" class="form-control" id="videoFile" name="videoFile"
+                                   accept="video/mp4,.mp4" required>
+                            <div class="form-text">Selecione o vídeo contendo as imagens dos pratos</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="excelFile" class="form-label fw-bold">
+                                📊 Arquivo Excel da Softcom
+                            </label>
+                            <input type="file" class="form-control" id="excelFile" name="excelFile"
+                                   accept=".xlsx,.xls" required>
+                            <div class="form-text">
+                                Arquivo com as colunas: <strong>Número do Cartão/Comanda</strong> e <strong>Horário</strong>
+                            </div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                🚀 Iniciar Análise
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mt-4">
+                <div class="card-body p-4">
+                    <h5 class="card-title">ℹ️ Como funciona</h5>
+                    <ol class="mb-0">
+                        <li>Faça upload do vídeo MP4 com as imagens dos pratos</li>
+                        <li>Faça upload do Excel da Softcom com os horários das transações</li>
+                        <li>O sistema extrai um frame para cada transação</li>
+                        <li>Cada frame é analisada pela API Edamam Vision</li>
+                        <li>Um relatório é gerado com ingredientes e pesos por prato</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

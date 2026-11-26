@@ -1,0 +1,231 @@
+@page
+@model DishAnalyzer.Pages.ReportModel
+@{
+    ViewData["Title"] = "Relatório de Análise";
+}
+
+<div class="container-fluid mt-4">
+    <div class="row mb-3">
+        <div class="col">
+            <h2>📊 Relatório de Análise</h2>
+        </div>
+        <div class="col-auto">
+            <div class="btn-group">
+                <a asp-page="Index" class="btn btn-outline-secondary">
+                    ← Nova Análise
+                </a>
+                @if (Model.Session != null)
+                {
+                    <form method="post" asp-page-handler="DownloadExcel" class="d-inline">
+                        <button type="submit" class="btn btn-success">
+                            📥 Exportar Excel
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Session == null)
+    {
+        <div class="alert alert-warning">
+            Nenhuma sessão de análise encontrada. <a asp-page="Index">Voltar ao início</a>.
+        </div>
+    }
+    else
+    {
+        <!-- Session Info -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <p><strong>Vídeo:</strong> @Model.Session.VideoFileName</p>
+                    </div>
+                    <div class="col-md-4">
+                        <p><strong>Arquivo Softcom:</strong> @Model.Session.ExcelFileName</p>
+                    </div>
+                    <div class="col-md-4">
+                        <p><strong>Data:</strong> @Model.Session.CreatedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        @if (Model.Session.OverallSummary != null)
+        {
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="card text-center shadow-sm">
+                        <div class="card-body">
+                            <h3 class="text-primary">@Model.Session.OverallSummary.TotalDishes</h3>
+                            <p class="text-muted mb-0">Pratos Analisados</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center shadow-sm">
+                        <div class="card-body">
+                            <h3 class="text-primary">@Model.Session.OverallSummary.GrandTotalWeight.ToString("F0")g</h3>
+                            <p class="text-muted mb-0">Peso Total</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card text-center shadow-sm">
+                        <div class="card-body">
+                            <h3 class="text-primary">@Model.Session.OverallSummary.GrandTotalCalories.ToString("F0")</h3>
+                            <p class="text-muted mb-0">Calorias Totais (kcal)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Aggregated Ingredients -->
+        @if (Model.Session.OverallSummary?.AggregatedIngredients.Count > 0)
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">🥘 Ingredientes Consolidados (Todos os Pratos)</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-striped mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Ingrediente</th>
+                                <th class="text-end">Peso Total (g)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ingredient in Model.Session.OverallSummary.AggregatedIngredients
+                                       .OrderByDescending(x => x.Value))
+                            {
+                                <tr>
+                                    <td>@ingredient.Key</td>
+                                    <td class="text-end font-monospace">@ingredient.Value.ToString("F1")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <!-- Per-dish Details -->
+        <h4 class="mb-3">🍴 Detalhamento por Prato</h4>
+
+        @foreach (var frame in Model.Session.Frames.Where(f => f.IsAnalyzed))
+        {
+            var result = frame.AnalysisResult!;
+            <div class="card shadow-sm mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>Comanda #@frame.CardNumber</strong>
+                        <span class="text-muted ms-2">@frame.Timestamp.ToString(@"hh\:mm\:ss")</span>
+                    </div>
+                    <span class="badge bg-info">@result.DishLabel</span>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-auto">
+                            <span class="badge bg-secondary">Peso: @result.TotalWeight.ToString("F0")g</span>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge bg-secondary">Calorias: @result.Calories.ToString("F0") kcal</span>
+                        </div>
+                        @if (result.CuisineTypes.Count > 0)
+                        {
+                            <div class="col-auto">
+                                <span class="badge bg-light text-dark">
+                                    Cozinha: @string.Join(", ", result.CuisineTypes)
+                                </span>
+                            </div>
+                        }
+                    </div>
+
+                    @if (result.DietLabels.Count > 0 || result.HealthLabels.Count > 0)
+                    {
+                        <div class="mb-3">
+                            @foreach (var label in result.DietLabels.Concat(result.HealthLabels))
+                            {
+                                <span class="badge bg-info bg-opacity-10 text-info me-1 mb-1">@label</span>
+                            }
+                        </div>
+                    }
+
+                    @if (result.Problems.Count > 0)
+                    {
+                        <div class="alert alert-warning py-2 mb-3">
+                            <small>
+                                @foreach (var problem in result.Problems)
+                                {
+                                    <span>⚠️ @problem</span>
+                                }
+                            </small>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover">
+                        <thead>
+                            <tr>
+                                <th>Ingrediente</th>
+                                <th>Categoria</th>
+                                <th class="text-end">Peso (g)</th>
+                                <th class="text-end">Qtd</th>
+                                <th>Medida</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ing in result.Ingredients.OrderByDescending(i => i.Weight))
+                            {
+                                <tr>
+                                    <td>@ing.Food</td>
+                                    <td><small class="text-muted">@ing.FoodCategory</small></td>
+                                    <td class="text-end font-monospace">@ing.Weight.ToString("F1")</td>
+                                    <td class="text-end font-monospace">@ing.Quantity.ToString("F2")</td>
+                                    <td>@ing.Measure</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <!-- Frames with errors -->
+        @if (Model.Session.Frames.Any(f => !f.IsAnalyzed && f.ErrorMessage != null))
+        {
+            <div class="card shadow-sm mb-3 border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">⚠️ Frames com Erro</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Comanda</th>
+                                <th>Horário</th>
+                                <th>Erro</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var frame in Model.Session.Frames.Where(f => !f.IsAnalyzed && f.ErrorMessage != null))
+                            {
+                                <tr>
+                                    <td>@frame.CardNumber</td>
+                                    <td>@frame.Timestamp.ToString(@"hh\:mm\:ss")</td>
+                                    <td class="text-danger">@frame.ErrorMessage</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <div class="text-center text-muted mt-4 mb-4">
+            <small>Relatório gerado por DishAnalyzer em @DateTime.Now.ToString("dd/MM/yyyy HH:mm") | Análise nutricional por Edamam</small>
+        </div>
+    }
+</div>
