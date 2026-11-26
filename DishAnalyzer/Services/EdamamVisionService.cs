@@ -120,7 +120,26 @@ public class EdamamVisionService : IEdamamVisionService
                     $"Edamam API returned {(int)response.StatusCode}. Please check your API credentials and try again.");
             }
 
-            return ParseVisionResponse(responseContent);
+            // DEBUG: Log the full response for troubleshooting
+            _logger.LogInformation("Edamam API response received - Length: {Length} chars", responseContent.Length);
+            _logger.LogDebug("Full API response: {Response}", responseContent);
+
+            var result = ParseVisionResponse(responseContent);
+            
+            // Log parsing results
+            _logger.LogInformation("Parsed result - Dish: {Dish}, Ingredients: {Count}, Weight: {Weight}g, Calories: {Calories}",
+                result.DishLabel, result.Ingredients.Count, result.TotalWeight, result.Calories);
+            
+            if (result.Ingredients.Count == 0)
+            {
+                _logger.LogWarning("⚠️  No ingredients detected by Edamam API. This can happen when:");
+                _logger.LogWarning("   - Image quality is low or resolution is too small");
+                _logger.LogWarning("   - Dish is not recognized by the AI model");
+                _logger.LogWarning("   - API is in Beta mode with limited detection");
+                _logger.LogWarning("   Try with a higher resolution image or different angle");
+            }
+
+            return result;
         }
         catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
         {

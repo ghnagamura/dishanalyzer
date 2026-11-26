@@ -43,6 +43,11 @@ class Program
         Console.WriteLine("🎉 Pronto! Teste agora:");
         Console.WriteLine("   dotnet run --project DishAnalyzer");
         Console.WriteLine("   Upload: demo_files/video.mp4 + demo_files/transacoes.xlsx");
+        Console.WriteLine();
+        Console.WriteLine("💡 Dica: Se os ingredientes não forem detectados, tente:");
+        Console.WriteLine("   - Usar imagens de maior resolução (mínimo 1024x1024)");
+        Console.WriteLine("   - Boa iluminação e ângulo superior (top-down)");
+        Console.WriteLine("   - Fotos reais de pratos em vez de imagens geradas por IA");
     }
 
     static async Task GenerateSimpleExcel(string outputPath)
@@ -81,8 +86,9 @@ class Program
             Console.WriteLine($"   ⚠️  FFmpeg: {ex.Message}");
         }
 
-        // Vídeo MUITO simples: 3 segundos, 640x480, sem áudio
-        var arguments = $"-loop 1 -i \"{imagePath}\" -c:v libx264 -t 3 -vf scale=640:480 -pix_fmt yuv420p -an -preset ultrafast \"{outputPath}\"";
+        // Vídeo simples: 3 segundos, resolução ALTA (1024x1024), sem áudio
+        // Resolução alta é importante para a API Edamam Vision detectar ingredientes
+        var arguments = $"-loop 1 -i \"{imagePath}\" -c:v libx264 -t 3 -vf scale=1024:1024 -pix_fmt yuv420p -an -preset fast \"{outputPath}\"";
         
         await FFmpeg.Conversions.New().Start(arguments);
     }

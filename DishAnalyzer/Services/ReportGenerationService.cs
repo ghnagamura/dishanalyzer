@@ -158,15 +158,29 @@ public class ReportGenerationService : IReportGenerationService
         html += @"
         <h2>🍴 Detalhamento por Prato</h2>";
 
-        foreach (var frame in session.Frames.Where(f => f.IsAnalyzed))
-        {
-            var result = frame.AnalysisResult!;
-            html += $@"
+            foreach (var frame in session.Frames.Where(f => f.IsAnalyzed))
+            {
+                var result = frame.AnalysisResult!;
+                html += $@"
         <div class=""dish-section"">
             <h3>Comanda #{Encode(frame.CardNumber)} — {Encode(frame.Timestamp.ToString(@"hh\:mm\:ss"))}</h3>
             <p><strong>Prato detectado:</strong> {Encode(result.DishLabel)}</p>
             <p><strong>Peso total:</strong> {result.TotalWeight:F0}g | <strong>Calorias:</strong> {result.Calories:F0} kcal</p>";
 
+                if (result.Ingredients.Count == 0)
+                {
+                    html += @"
+            <div style=""background-color: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 5px; margin: 10px 0;"">
+                <strong>⚠️ Nenhum ingrediente detectado</strong>
+                <p style=""margin: 10px 0 0 0;"">A API Edamam identificou o prato mas não conseguiu detectar ingredientes individuais. Isso pode ocorrer porque:</p>
+                <ul style=""margin: 10px 0 0 0;"">
+                    <li>A imagem tem resolução muito baixa</li>
+                    <li>O prato não foi reconhecido pelo modelo de IA</li>
+                    <li>A API Vision está em modo Beta com detecção limitada</li>
+                </ul>
+                <p style=""margin: 10px 0 0 0;""><strong>Dica:</strong> Tente usar imagens de maior resolução (mínimo 1024x1024) com boa iluminação</p>
+            </div>";
+                }
             if (result.CuisineTypes.Count > 0)
             {
                 html += $@"<p><strong>Tipo de cozinha:</strong> {Encode(string.Join(", ", result.CuisineTypes))}</p>";
