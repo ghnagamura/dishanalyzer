@@ -151,21 +151,31 @@ class Program
             var tempVideo = Path.Combine(Path.GetTempPath(), $"temp_prato_{i}.mp4");
             Console.WriteLine($"   Criando segmento {i + 1}/{imagePaths.Length}...");
 
-            // Converter imagem em vídeo de 10 segundos
-            // Usamos -framerate 1 para criar um frame por segundo, depois duplicamos
-            var conversion = await FFmpeg.Conversions.FromSnippet.Convert(imagePaths[i], tempVideo);
+            // Usar argumentos customizados para criar vídeo a partir de imagem
+            // -loop 1: faz a imagem repetir infinitamente
+            // -i: input da imagem
+            // -c:v libx264: codec de vídeo
+            // -t 10: duração de 10 segundos
+            // -pix_fmt yuv420p: formato de pixel compatível
+            // -an: sem áudio
+            var arguments = $"-loop 1 -i \"{imagePaths[i]}\" -c:v libx264 -t 10 -pix_fmt yuv420p -vf scale=1024:1024 -an \"{tempVideo}\"";
             
-            // Configurar duração de 10 segundos usando parâmetro customizado
-            conversion.AddParameter("-t 10");
-            
-            await conversion.Start();
+            await FFmpeg.Conversions.New().Start(arguments);
             tempVideos.Add(tempVideo);
         }
 
-        // Concatenar todos os vídeos
+        // Concatenar todos os vídeos usando arquivo de lista (método mais confiável)
         Console.WriteLine("   Concatenando segmentos...");
-        var finalConversion = await FFmpeg.Conversions.FromSnippet.Concatenate(outputPath, tempVideos.ToArray());
-        await finalConversion.Start();
+        var concatListPath = Path.Combine(Path.GetTempPath(), "concat_list.txt");
+        
+        // Criar arquivo de lista para concatenação
+        var concatList = string.Join(Environment.NewLine, 
+            tempVideos.Select(v => $"file '{v}'"));
+        await File.WriteAllTextAsync(concatListPath, concatList);
+
+        // Usar concat demuxer para juntar os vídeos
+        var concatArguments = $"-f concat -safe 0 -i \"{concatListPath}\" -c copy \"{outputPath}\"";
+        await FFmpeg.Conversions.New().Start(concatArguments);
 
         // Limpar arquivos temporários
         foreach (var tempVideo in tempVideos)
@@ -178,6 +188,15 @@ class Program
             {
                 // Ignorar erros de limpeza
             }
+        }
+        
+        try
+        {
+            File.Delete(concatListPath);
+        }
+        catch
+        {
+            // Ignorar erros de limpeza
         }
     }
 }
