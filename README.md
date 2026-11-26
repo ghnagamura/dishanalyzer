@@ -1,3 +1,16 @@
+Projeto criado para o Hackathon FMU
+Infelizmente, o projeto não pôde ser concluído a tempo e tive que utilizar pesadamente a IA para terminar.
+Mesmo assim, estou postando porque o resultado final ficou satisfatório.
+
+
+## Observações e limitações
+
+O funcionamento do app depende de uma API paga. Para fins de teste, é possível fazer o sign-up com trial de 30 dias. O plano para um uso comercial (mais ou menos 600 clientes por dia), sairia por volta de 9 dólares por dia + 69 dólares por mês pela assinatura. 
+
+A alternativa para não pagar tão caro é rodar o próprio modelo. Eu consegui criar um, mas não tive tempo de treinar, ele mal reconhece uma porção de arroz com feijão.
+
+
+
 # 🍽️ Dish Analyzer
 
 Aplicação ASP.NET para análise nutricional de pratos a partir de vídeos de transações de restaurante.
